@@ -1,17 +1,13 @@
 """
 AI Agent for Todo Chatbot
-Uses OpenAI Assistant API with custom tools
+Uses OpenAI Assistant API with custom tools and skills framework
 """
 import os
 from typing import List, Dict, Any
 from openai import OpenAI
 from ..config.settings import settings
-from .todo_tools import (
-    create_todo, update_todo, delete_todo,
-    complete_todo, list_todos, CreateTodoInput,
-    UpdateTodoInput, DeleteTodoInput,
-    CompleteTodoInput, ListTodosInput
-)
+from ..skills.skill_registry import skill_registry
+from ..language.language_processor import MultilingualProcessor
 
 
 class TodoAgent:
@@ -22,18 +18,19 @@ class TodoAgent:
             raise ValueError("OPENAI_API_KEY must be set in environment variables or settings")
 
         self.client = OpenAI(api_key=openai_api_key)
-        
+        self.lang_processor = MultilingualProcessor()
+
         # Create assistant with tools
         self.assistant = self.client.beta.assistants.create(
             name="Todo Assistant",
-            description="An AI assistant that helps manage todos",
+            description="An AI assistant that helps manage todos using reusable skills",
             model="gpt-4-turbo",  # Using a capable model
             tools=[
                 {
                     "type": "function",
                     "function": {
-                        "name": "create_todo",
-                        "description": "Create a new todo",
+                        "name": "add_todo_skill",
+                        "description": "Add a new todo using the skills framework",
                         "parameters": {
                             "type": "object",
                             "properties": {
@@ -48,8 +45,8 @@ class TodoAgent:
                 {
                     "type": "function",
                     "function": {
-                        "name": "update_todo",
-                        "description": "Update an existing todo",
+                        "name": "update_todo_skill",
+                        "description": "Update an existing todo using the skills framework",
                         "parameters": {
                             "type": "object",
                             "properties": {
@@ -66,8 +63,8 @@ class TodoAgent:
                 {
                     "type": "function",
                     "function": {
-                        "name": "delete_todo",
-                        "description": "Delete a todo",
+                        "name": "delete_todo_skill",
+                        "description": "Delete a todo using the skills framework",
                         "parameters": {
                             "type": "object",
                             "properties": {
@@ -80,22 +77,8 @@ class TodoAgent:
                 {
                     "type": "function",
                     "function": {
-                        "name": "complete_todo",
-                        "description": "Mark a todo as complete or incomplete",
-                        "parameters": {
-                            "type": "object",
-                            "properties": {
-                                "todo_id": {"type": "integer", "description": "ID of the todo to mark as complete"}
-                            },
-                            "required": ["todo_id"]
-                        }
-                    }
-                },
-                {
-                    "type": "function",
-                    "function": {
-                        "name": "list_todos",
-                        "description": "List todos with optional filters",
+                        "name": "view_todos_skill",
+                        "description": "List todos with optional filters using the skills framework",
                         "parameters": {
                             "type": "object",
                             "properties": {
@@ -110,28 +93,31 @@ class TodoAgent:
                 }
             ]
         )
-    
+
     def chat(self, user_message: str) -> str:
         """
-        Process a user message and return an AI response
+        Process a user message and return an AI response using skills framework
         """
         try:
+            # Detect language of the input message
+            processed_text, detected_lang = self.lang_processor.process_input(user_message)
+            
             # Create a thread for this conversation
             thread = self.client.beta.threads.create(
                 messages=[
                     {
                         "role": "user",
-                        "content": user_message
+                        "content": processed_text
                     }
                 ]
             )
-            
+
             # Run the assistant
             run = self.client.beta.threads.runs.create(
                 thread_id=thread.id,
                 assistant_id=self.assistant.id
             )
-            
+
             # Wait for the run to complete
             import time
             while run.status in ["queued", "in_progress"]:
@@ -140,56 +126,67 @@ class TodoAgent:
                     thread_id=thread.id,
                     run_id=run.id
                 )
-            
+
             # Handle tool calls if needed
             if run.status == "requires_action" and run.required_action:
                 tool_calls = run.required_action.submit_tool_outputs.tool_calls
-                
-                # Process each tool call
+
+                # Process each tool call using the skills framework
                 tool_outputs = []
                 for tool_call in tool_calls:
                     function_name = tool_call.function.name
                     function_args = eval(tool_call.function.arguments)
-                    
-                    # Execute the appropriate function based on the tool name
-                    if function_name == "create_todo":
-                        result = create_todo(CreateTodoInput(**function_args))
+
+                    # Execute the appropriate skill based on the tool name
+                    if function_name == "add_todo_skill":
+                        # Execute the skill synchronously
+                        skill_result = skill_registry.execute_skill_sync(
+                            "add_todo",
+                            **function_args
+                        )
+                        output = str(skill_result.get("result", "Operation completed"))
                         tool_outputs.append({
                             "tool_call_id": tool_call.id,
-                            "output": str(result)
+                            "output": output
                         })
-                    elif function_name == "update_todo":
-                        result = update_todo(UpdateTodoInput(**function_args))
+                    elif function_name == "update_todo_skill":
+                        skill_result = skill_registry.execute_skill_sync(
+                            "update_todo",
+                            **function_args
+                        )
+                        output = str(skill_result.get("result", "Operation completed"))
                         tool_outputs.append({
                             "tool_call_id": tool_call.id,
-                            "output": str(result)
+                            "output": output
                         })
-                    elif function_name == "delete_todo":
-                        result = delete_todo(DeleteTodoInput(**function_args))
+                    elif function_name == "delete_todo_skill":
+                        skill_result = skill_registry.execute_skill_sync(
+                            "delete_todo",
+                            **function_args
+                        )
+                        output = str(skill_result.get("result", "Operation completed"))
                         tool_outputs.append({
                             "tool_call_id": tool_call.id,
-                            "output": str(result)
+                            "output": output
                         })
-                    elif function_name == "complete_todo":
-                        result = complete_todo(CompleteTodoInput(**function_args))
+                    elif function_name == "view_todos_skill":
+                        skill_result = skill_registry.execute_skill_sync(
+                            "view_todos",
+                            **function_args
+                        )
+                        output = str(skill_result.get("result", "Operation completed"))
                         tool_outputs.append({
                             "tool_call_id": tool_call.id,
-                            "output": str(result)
+                            "output": output
                         })
-                    elif function_name == "list_todos":
-                        result = list_todos(ListTodosInput(**function_args))
-                        tool_outputs.append({
-                            "tool_call_id": tool_call.id,
-                            "output": str(result)
-                        })
-                
+
                 # Submit tool outputs back to the assistant
                 run = self.client.beta.threads.runs.submit_tool_outputs(
                     thread_id=thread.id,
                     run_id=run.id,
                     tool_outputs=tool_outputs
                 )
-                
+
                 # Wait for the run to complete again
                 while run.status in ["queued", "in_progress"]:
                     time.sleep(0.5)
@@ -197,13 +194,13 @@ class TodoAgent:
                         thread_id=thread.id,
                         run_id=run.id
                     )
-            
+
             # Get the messages from the thread
             messages = self.client.beta.threads.messages.list(
                 thread_id=thread.id,
                 order="asc"
             )
-            
+
             # Extract the assistant's response
             for message in messages.data:
                 if message.role == "assistant":
@@ -212,13 +209,14 @@ class TodoAgent:
                     for item in message.content:
                         if item.type == "text":
                             content += item.text.value
-                    return content
-            
+                    # Generate response in the detected language
+                    return self.lang_processor.generate_response(content, detected_lang)
+
             return "I couldn't process your request. Please try again."
-            
+
         except Exception as e:
             return f"An error occurred: {str(e)}"
-    
+
     def cleanup(self):
         """
         Clean up resources (delete assistant and thread if needed)

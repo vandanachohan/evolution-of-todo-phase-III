@@ -3,9 +3,6 @@
 ## Overview
 Phase III extends the existing Phase II Full-Stack Todo Application by adding an AI-powered conversational interface. The chatbot allows users to manage their todos using natural language commands instead of manual UI interactions.
 
-
-![ai-chatbot](to-do-app-chatbot.PNG)
-
 ## Architecture
 
 ### Components
@@ -41,7 +38,6 @@ Phase III extends the existing Phase II Full-Stack Todo Application by adding an
 
 ### Natural Language Commands
 The AI chatbot supports various natural language commands:
-
 - **Creating todos**: "Add buy groceries", "Create a task to call mom tomorrow"
 - **Updating todos**: "Change the title of my first task to 'updated task'"
 - **Deleting todos**: "Delete the todo with ID 3", "Remove my shopping task"
@@ -60,75 +56,8 @@ The AI chatbot supports various natural language commands:
 - Node.js 16+
 - OpenAI API key
 
-### Backend Setup
-1. Navigate to the Phase III backend directory:
-   ```bash
-   cd Phase III/AI Chatbot/backend
-   ```
-
-2. Create a virtual environment:
-   ```bash
-   python -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
-   ```
-
-3. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-4. Set up environment variables in `.env`:
-   ```
-   DATABASE_URL=sqlite:///./todo_app.db
-   TODO_API_BASE_URL=http://localhost:8000
-   OPENAI_API_KEY=your_openai_api_key_here
-   ```
-
-5. Start the backend server:
-   ```bash
-   uvicorn app.main:app --reload --port 8000
-   ```
-
 ### Frontend Setup
-1. Navigate to the Phase III frontend directory:
-   ```bash
-   cd Phase III/AI Chatbot/frontend
-   ```
-
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-
-3. Set up environment variables in `.env.local`:
-   ```
-   NEXT_PUBLIC_API_URL=http://localhost:8000
-   ```
-
-4. Start the frontend development server:
-   ```bash
-   npm run dev
-   ```
-
-## API Endpoints
-
-### Chat Endpoint
-- **URL**: `POST /api/v1/chat/`
-- **Request Body**:
-  ```json
-  {
-    "message": "Your message to the AI assistant"
-  }
-  ```
-- **Response**:
-  ```json
-  {
-    "response": "AI's response to your message",
-    "success": true
-  }
-  ```
-
-### Existing Todo Endpoints (from Phase II)
+ Existing Todo Endpoints (from Phase II)
 All Phase II endpoints remain available and functional:
 - `GET /api/v1/todos/` - List todos
 - `POST /api/v1/todos/` - Create todo
@@ -181,4 +110,4 @@ For production deployment:
 5. Deploy the frontend to a static hosting service
 
 ## Conclusion
-Phase III successfully adds AI-powered conversational capabilities to the existing Todo application while maintaining full compatibility with Phase II functionality. The implementation follows Spec-Driven Development principles and reuses existing backend APIs as required.# evolution-of-todo-phase-III
+Phase III successfully adds AI-powered conversational capabilities to the existing Todo application while maintaining full compatibility with Phase II functionality. The implementation follows Spec-Driven Development principles and reuses existing backend APIs as required.
